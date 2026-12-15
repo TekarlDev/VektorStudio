@@ -1,0 +1,39 @@
+# Legacy prototype & VCS
+Erstimplementierung/
+.git/
+.gitignore
+
+# Local environments & build caches
+.venv/
+venv/
+env/
+vendor/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Runtime & local state
+.env
+.env.*
+.vektorstudio.pid
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.log
+
+# Tests & docs not needed in container image
+tests/
+docs/
+*.md
+!LICENSE
+docker-compose*.yml
+Dockerfile*
+run.sh
+stop.sh
+scripts/

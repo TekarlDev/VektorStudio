@@ -1,0 +1,33 @@
+# Prototype directory — strictly excluded from Git history
+Erstimplementierung/
+
+# Virtual environments & Python caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+
+# Locally compiled vendor binaries & tarballs
+vendor/
+
+# Runtime files & logs
+.vektorstudio.pid
+.vektorstudio.log
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+.env
+.env.local
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,78 @@
+# VektorStudio — One-command self-hosted deployment
+# Quickstart:
+#   docker compose up -d
+#   open http://localhost:8000
+
+services:
+  vektorstudio:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: vektorstudio:latest
+    container_name: vektorstudio
+    restart: unless-stopped
+    ports:
+      # Bind to localhost by default (safe behind Nginx/Caddy/Traefik).
+      # For direct LAN-only access without a reverse proxy, change to "8000:8000".
+      - "127.0.0.1:8000:8000"
+    environment:
+      # --- Deployment mode ---
+      # Enable stricter upload limits, shorter job TTL, and tighter rate limits
+      # when exposing VektorStudio publicly on the internet:
+      # PUBLIC_DEMO_MODE: "1"
+
+      # Set to the number of reverse proxies (e.g. 1 for Caddy/Nginx/Traefik)
+      # so rate limiting uses the real client IP from X-Forwarded-For:
+      # VEKTORSTUDIO_TRUSTED_PROXIES: "1"
+
+      # --- Optional tuning ---
+      # VEKTORSTUDIO_MAX_UPLOAD_MB: "25"
+      # VEKTORSTUDIO_MAX_IMAGE_PIXELS: "40000000"
+      # VEKTORSTUDIO_MAX_DIMENSION: "5000"
+      # VEKTORSTUDIO_MAX_JOB_ROOT_MB: "1024"
+      # VEKTORSTUDIO_MAX_BATCH_ITEMS: "20"
+      # VEKTORSTUDIO_MAX_BATCH_TOTAL_MB: "100"
+      # VEKTORSTUDIO_JOB_TTL_SECONDS: "1800"
+      # VEKTORSTUDIO_MAX_JOBS: "100"
+      # VEKTORSTUDIO_CONCURRENCY: "2"
+      # VEKTORSTUDIO_RATE_LIMIT_ENABLED: "1"
+      # VEKTORSTUDIO_RATE_LIMIT_VECTORIZE_PER_MIN: "120"
+      # VEKTORSTUDIO_RATE_LIMIT_DOWNLOAD_PER_MIN: "240"
+      # VEKTORSTUDIO_RATE_LIMIT_BATCH_PER_MIN: "30"
+      # VEKTORSTUDIO_RATE_LIMIT_PDF_PER_MIN: "60"
+
+      # --- Optional footer / branding links ---
+      # VEKTORSTUDIO_REPO_URL: "https://github.com/TekarlDev/VektorStudio"
+      # VEKTORSTUDIO_SPONSOR_URL: "https://github.com/sponsors/TekarlDev"
+      # VEKTORSTUDIO_CONTACT_URL: "https://tech-karl.dev"
+      # VEKTORSTUDIO_AUTHOR_NAME: "tech-karl.dev"
+      # VEKTORSTUDIO_AUTHOR_URL: "https://tech-karl.dev"
+      VEKTORSTUDIO_JOB_ROOT: "/var/lib/vektorstudio"
+
+    volumes:
+      # Ephemeral working directory shared across Gunicorn workers
+      - vektorstudio_jobs:/var/lib/vektorstudio
+
+    # --- Container hardening ---
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+    # Optional read-only root filesystem (recommended for public deployments).
+    # When enabling `read_only: true`, replace the `volumes:` entry above with
+    # the `tmpfs:` mounts below so temporary files live strictly in RAM, and set
+    # `VEKTORSTUDIO_MAX_JOB_ROOT_MB: "384"` (below the 512m tmpfs cap) to leave
+    # headroom for `.tmp/` batch ZIP archives and SQLite WAL files:
+    # read_only: true
+    # tmpfs:
+    #   - /tmp:noexec,nosuid,nodev,size=256m
+    #   - /var/lib/vektorstudio:uid=10001,gid=10001,mode=0700,noexec,nosuid,nodev,size=512m
+
+    # --- Resource limits (enabled by default for defense-in-depth) ---
+    mem_limit: 1g
+    cpus: "2.0"
+    pids_limit: 128
+
+volumes:
+  vektorstudio_jobs:

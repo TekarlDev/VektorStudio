@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="{{ lang | default('en') }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="VektorStudio — Open-source raster-to-vector workbench powered by Potrace &amp; VTracer. Convert PNG, JPG, WebP, BMP, TIFF, and GIF into crisp SVG, PDF, EPS, PS, or DXF.">
+  <meta name="color-scheme" content="light dark">
+  <title>VektorStudio · Raster-to-Vector Workbench</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#main" data-i18n="skipToContent">Skip to content</a>
+
+  <header class="site-header">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+        <rect x="1" y="1" width="38" height="38" rx="10" fill="currentColor" opacity=".11"/>
+        <path d="M10.5 29 C13 18, 17 11.5, 20 11.5 C23 11.5, 27 18, 29.5 29" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+        <line x1="12" y1="11.5" x2="28" y2="11.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".5"/>
+        <circle cx="12" cy="11.5" r="1.8" fill="currentColor" opacity=".75"/>
+        <circle cx="28" cy="11.5" r="1.8" fill="currentColor" opacity=".75"/>
+        <rect x="17.6" y="9.1" width="4.8" height="4.8" rx="1.1" fill="currentColor"/>
+        <circle cx="10.5" cy="29" r="2.6" fill="currentColor"/>
+        <circle cx="29.5" cy="29" r="2.6" fill="currentColor"/>
+      </svg>
+      <div class="brand-text">
+        <h1 class="brand-name">VektorStudio</h1>
+        <span class="brand-sub" data-i18n="brandSub">Raster-to-Vector Workbench · Print, Plotter, Laser &amp; Web</span>
+      </div>
+    </div>
+
+    <div class="header-controls">
+      <div class="header-badge" id="envBadge">
+        <span class="pulse" aria-hidden="true"></span>
+        {% if public_demo_mode %}
+        <span data-i18n="badgeDemo">Public Demo</span>
+        {% else %}
+        <span data-i18n="badgeSelfHosted">Self-hosted · Local</span>
+        {% endif %}
+      </div>
+
+      <div class="segmented-ctrl" role="group" data-i18n-aria="langSwitchAria" aria-label="Language">
+        <button id="langEn" class="seg-btn{% if lang != 'de' %} is-active{% endif %}" type="button" data-lang="en" aria-pressed="{{ 'false' if lang == 'de' else 'true' }}">EN</button>
+        <button id="langDe" class="seg-btn{% if lang == 'de' %} is-active{% endif %}" type="button" data-lang="de" aria-pressed="{{ 'true' if lang == 'de' else 'false' }}">DE</button>
+      </div>
+
+      <div class="segmented-ctrl theme-ctrl" role="group" data-i18n-aria="themeSwitchAria" aria-label="Color theme">
+        <button id="themeLight" class="seg-btn icon-seg" type="button" data-theme-value="light" aria-pressed="false" data-i18n-title="themeLight" title="Light theme" data-i18n-aria="themeLight" aria-label="Light theme">
+          <svg viewBox="0 0 18 18" aria-hidden="true" focusable="false">
+            <circle cx="9" cy="9" r="3.4" fill="none" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M9 1.8v2M9 14.2v2M1.8 9h2M14.2 9h2M3.9 3.9l1.4 1.4M12.7 12.7l1.4 1.4M14.1 3.9l-1.4 1.4M5.3 12.7l-1.4 1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <button id="themeSystem" class="seg-btn icon-seg is-active" type="button" data-theme-value="system" aria-pressed="true" data-i18n-title="themeSystem" title="System theme" data-i18n-aria="themeSystem" aria-label="System theme">
+          <svg viewBox="0 0 18 18" aria-hidden="true" focusable="false">
+            <rect x="2.2" y="3" width="13.6" height="9.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M6.2 15.2h5.6M9 12.5v2.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <button id="themeDark" class="seg-btn icon-seg" type="button" data-theme-value="dark" aria-pressed="false" data-i18n-title="themeDark" title="Dark theme" data-i18n-aria="themeDark" aria-label="Dark theme">
+          <svg viewBox="0 0 18 18" aria-hidden="true" focusable="false">
+            <path d="M14.6 10.7A5.8 5.8 0 0 1 7.3 3.4a5.8 5.8 0 1 0 7.3 7.3Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="layout">
+    {% if not potrace_available and not vtracer_available %}
+    <div class="alert alert-error" role="alert">
+      <strong data-i18n="alertNoEnginesTitle">No tracing engines available.</strong>
+      <span data-i18n="alertNoEnginesBody">Install Potrace and/or VTracer on the server and restart VektorStudio.</span>
+    </div>
+    {% elif not potrace_available %}
+    <div class="alert alert-warn" role="alert">
+      <strong data-i18n="alertNoPotraceTitle">Potrace is not installed.</strong>
+      <span data-i18n="alertNoPotraceBody">B&amp;W tracing (SVG, PDF, EPS, PS, DXF) is unavailable. Color tracing via VTracer remains active.</span>
+    </div>
+    {% endif %}
+
+    <div class="column-left">
+      <!-- Step 1: Upload & Batch Queue -->
+      <section class="panel" aria-labelledby="upload-heading">
+        <div class="panel-head">
+          <span class="step" aria-hidden="true">1</span>
+          <h2 id="upload-heading" data-i18n="stepUploadTitle">Select Images</h2>
+          <button id="clearAll" class="text-btn" type="button" hidden data-i18n="clearAll">Clear all</button>
+        </div>
+
+        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-describedby="dropFormats">
+          <input id="fileInput" type="file" hidden multiple
+                 accept="image/png,image/jpeg,image/webp,image/bmp,image/tiff,image/gif">
+          <svg class="drop-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+            <rect x="5" y="9" width="38" height="30" rx="5" fill="none" stroke="currentColor" stroke-width="2"/>
+            <circle cx="17" cy="19" r="3.2" fill="currentColor"/>
+            <path d="m9 34 9.5-9.5 6.5 6.5 5-5L41 37" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <p class="drop-title" id="dropTitle" data-i18n="dropTitle">Drop images here</p>
+          <p class="drop-sub">
+            <span data-i18n="dropOr">or</span>
+            <span class="link" data-i18n="dropBrowse">browse files</span>
+          </p>
+          <p id="dropFormats" class="drop-formats">PNG · JPG · WebP · BMP · TIFF · GIF</p>
+        </div>
+
+        <ul id="fileList" class="file-list" data-i18n-aria="fileListAria" aria-label="Selected images" hidden></ul>
+
+        <div id="listFooter" class="list-footer" hidden>
+          <span id="listSummary"></span>
+          <span id="queueInfo" class="queue-info" aria-live="polite"></span>
+        </div>
+
+        <p class="hint paste-hint" id="pasteHint">
+          <span data-i18n="pasteTipPrefix">Tip: Paste images directly from clipboard with</span>
+          <kbd id="pasteModKey">Ctrl</kbd> + <kbd>V</kbd>.
+        </p>
+      </section>
+
+      <!-- Step 2: Mode, Presets & Settings -->
+      <section class="panel" aria-labelledby="settings-heading">
+        <div class="panel-head">
+          <span class="step" aria-hidden="true">2</span>
+          <h2 id="settings-heading" data-i18n="stepSettingsTitle">Tracing &amp; Export Settings</h2>
+          <button id="resetBtn" class="text-btn" type="button" data-i18n="reset">Reset</button>
+        </div>
+
+        <!-- Engine Mode Switcher -->
+        <div class="mode-switcher" role="group" data-i18n-aria="modeSwitchAria" aria-label="Tracing engine mode">
+          <button id="modeBwBtn" class="mode-btn is-active" type="button" data-mode="bw" aria-pressed="true"
+                  {% if not potrace_available %}disabled{% endif %}>
+            <span class="mode-btn-title" data-i18n="modeBwTitle">B&amp;W · Potrace</span>
+            <span class="mode-btn-sub">SVG, PDF, EPS, PS, DXF</span>
+          </button>
+          <button id="modeColorBtn" class="mode-btn" type="button" data-mode="color" aria-pressed="false"
+                  {% if not vtracer_available %}disabled data-i18n-title="vtracerUnavailable" title="VTracer is not installed on this server"{% endif %}>
+            <span class="mode-btn-title" data-i18n="modeColorTitle">Color · VTracer</span>
+            <span class="mode-btn-sub" data-i18n="modeColorSub">Full-color SVG</span>
+          </button>
+        </div>
+
+        <!-- Quick Presets Strip -->
+        <div class="presets-block">
+          <div class="sub-head">
+            <span class="sub-label" data-i18n="presetsLabel">Quick Presets</span>
+          </div>
+          <div id="presetStrip" class="preset-strip" role="group" data-i18n-aria="presetsAria" aria-label="Workflow presets"></div>
+        </div>
+
+        <!-- B&W Potrace Controls -->
+        <div id="bwControls" class="mode-controls">
+          <div class="field">
+            <div class="field-head">
+              <label for="threshold" data-i18n="thresholdLabel">Threshold</label>
+              <output id="thresholdOut" for="threshold">50%</output>
+            </div>
+            <input id="threshold" type="range" min="1" max="99" value="50" step="1">
+            <p class="hint" data-i18n="thresholdHint">Higher captures lighter lines. Lower keeps only darker areas.</p>
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="turdsize" data-i18n="turdsizeLabel">Details / Despeckle</label>
+              <output id="turdsizeOut" for="turdsize">2 px</output>
+            </div>
+            <input id="turdsize" type="range" min="0" max="20" value="2" step="1">
+            <p class="hint" data-i18n="turdsizeHint">Removes small speckles and dust. Higher produces cleaner, smaller files.</p>
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="corners" data-i18n="cornersLabel">Corner Smoothness</label>
+              <output id="cornersOut" for="corners">75%</output>
+            </div>
+            <input id="corners" type="range" min="0" max="100" value="75" step="1">
+            <p class="hint" data-i18n="cornersHint">Left = crisp corners for logos &amp; CAD. Right = soft curves for sketches.</p>
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="optimize" data-i18n="optimizeLabel">Curve Optimization</label>
+              <output id="optimizeOut" for="optimize">20%</output>
+            </div>
+            <input id="optimize" type="range" min="0" max="100" value="20" step="1">
+            <p class="hint" data-i18n="optimizeHint">Higher reduces path nodes for smoother, lighter vector output.</p>
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="lineWeight" data-i18n="lineWeightLabel">Line Weight</label>
+              <output id="lineWeightOut" for="lineWeight">0 px</output>
+            </div>
+            <div class="scope-row" role="group" data-i18n-aria="lineScopeAria" aria-label="Apply line weight to">
+              <button id="lineScopeAll" class="scope-btn is-active" type="button" aria-pressed="true" data-i18n="scopeAll">All images</button>
+              <button id="lineScopeItem" class="scope-btn" type="button" aria-pressed="false" disabled data-i18n="scopeActive">Active image only</button>
+              <button id="lineWeightReset" class="scope-reset" type="button" hidden data-i18n="scopeReset">Use global</button>
+            </div>
+            <input id="lineWeight" type="range" min="-2" max="5" value="0" step="1">
+            <p id="lineWeightHint" class="hint" data-i18n="lineWeightHint">Thins (−2) or thickens (+5) lines prior to tracing (morphological pre-pass).</p>
+          </div>
+
+          <div class="field color-field">
+            <div class="field-head">
+              <label for="color" data-i18n="fgColorLabel">Foreground Color</label>
+              <output id="colorOut" for="color">#111827</output>
+            </div>
+            <div class="color-row">
+              <input id="color" type="color" value="#111827">
+              <span class="hint" data-i18n="fgColorHint">Applies to SVG, PDF, EPS &amp; PS. DXF remains monochrome.</span>
+            </div>
+          </div>
+
+          <div class="switches">
+            <label class="switch">
+              <input id="invert" type="checkbox">
+              <span class="switch-track" aria-hidden="true"></span>
+              <span class="switch-text">
+                <span data-i18n="invertLabel">Invert</span>
+                <small data-i18n="invertSub">Light lines on dark background</small>
+              </span>
+            </label>
+            <label class="switch">
+              <input id="crop" type="checkbox">
+              <span class="switch-track" aria-hidden="true"></span>
+              <span class="switch-text">
+                <span data-i18n="cropLabel">Crop to content</span>
+                <small data-i18n="cropSub">Trim empty margins (--tight)</small>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Color VTracer Controls -->
+        <div id="colorControls" class="mode-controls" hidden>
+          <div class="field">
+            <div class="field-head">
+              <label for="colorPrecision" data-i18n="colorPrecisionLabel">Color Precision</label>
+              <output id="colorPrecisionOut" for="colorPrecision">6</output>
+            </div>
+            <input id="colorPrecision" type="range" min="1" max="8" value="6" step="1">
+            <p class="hint" data-i18n="colorPrecisionHint">Significant bits per RGB channel. Lower merges similar tones into cleaner flats.</p>
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="filterSpeckle" data-i18n="filterSpeckleLabel">Filter Speckle</label>
+              <output id="filterSpeckleOut" for="filterSpeckle">4 px</output>
+            </div>
+            <input id="filterSpeckle" type="range" min="0" max="128" value="4" step="1">
+            <p class="hint" data-i18n="filterSpeckleHint">Discards tiny color islands smaller than this threshold.</p>
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="layerDifference" data-i18n="layerDifferenceLabel">Layer Difference</label>
+              <output id="layerDifferenceOut" for="layerDifference">16</output>
+            </div>
+            <input id="layerDifference" type="range" min="0" max="255" value="16" step="1">
+            <p class="hint" data-i18n="layerDifferenceHint">Minimum color distance between gradient layers. Higher = fewer layers.</p>
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="cornerThreshold" data-i18n="cornerThresholdLabel">Corner Threshold</label>
+              <output id="cornerThresholdOut" for="cornerThreshold">60°</output>
+            </div>
+            <input id="cornerThreshold" type="range" min="0" max="180" value="60" step="1">
+            <p class="hint" data-i18n="cornerThresholdHint">Minimum angle to treat a vertex as a sharp corner.</p>
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="spliceThreshold" data-i18n="spliceThresholdLabel">Splice Threshold</label>
+              <output id="spliceThresholdOut" for="spliceThreshold">45°</output>
+            </div>
+            <input id="spliceThreshold" type="range" min="0" max="180" value="45" step="1">
+            <p class="hint" data-i18n="spliceThresholdHint">Minimum angle displacement to splice curves into smooth splines.</p>
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="pathPrecision" data-i18n="pathPrecisionLabel">Path Precision</label>
+              <output id="pathPrecisionOut" for="pathPrecision">3</output>
+            </div>
+            <input id="pathPrecision" type="range" min="1" max="8" value="3" step="1">
+            <p class="hint" data-i18n="pathPrecisionHint">Decimal digits in SVG path coordinates. Lower yields smaller files.</p>
+          </div>
+
+          <div class="select-grid">
+            <label class="select-field" for="traceMode">
+              <span data-i18n="curveModeLabel">Curve Mode</span>
+              <select id="traceMode">
+                <option value="spline" selected data-i18n="curveSpline">Spline (Smooth)</option>
+                <option value="polygon" data-i18n="curvePolygon">Polygon (Sharp)</option>
+                <option value="none" data-i18n="curveNone">Pixel (Exact)</option>
+              </select>
+            </label>
+            <label class="select-field" for="hierarchical">
+              <span data-i18n="layeringLabel">Layering</span>
+              <select id="hierarchical">
+                <option value="stacked" selected data-i18n="layerStacked">Stacked</option>
+                <option value="cutout" data-i18n="layerCutout">Cutout (Non-overlapping)</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <!-- Shared White Background Switch -->
+        <div class="switches shared-switches">
+          <label class="switch">
+            <input id="whitebg" type="checkbox">
+            <span class="switch-track" aria-hidden="true"></span>
+            <span class="switch-text">
+              <span data-i18n="whiteBgLabel">White background</span>
+              <small data-i18n="whiteBgSub">Adds an opaque white backdrop to SVG export</small>
+            </span>
+          </label>
+        </div>
+
+        <!-- Fixed Export Size Block (shared across B&W and Color) -->
+        <div class="target-block">
+          <label class="switch target-toggle">
+            <input id="fixedSize" type="checkbox">
+            <span class="switch-track" aria-hidden="true"></span>
+            <span class="switch-text">
+              <span data-i18n="fixedSizeLabel">Fixed export size</span>
+              <small data-i18n="fixedSizeSub">Exact physical dimensions for SVG, PDF, EPS &amp; PS</small>
+            </span>
+          </label>
+
+          <div id="pageSizePills" class="page-size-pills" role="group" data-i18n-aria="pageSizesAria" aria-label="Quick page sizes"></div>
+
+          <div id="targetFields" class="target-fields is-disabled">
+            <div class="size-grid">
+              <label class="size-field" for="targetWidth">
+                <span data-i18n="widthLabel">Width</span>
+                <input id="targetWidth" type="number" value="150" min="1" max="2000" step="1" inputmode="decimal">
+              </label>
+              <label class="size-field" for="targetHeight">
+                <span data-i18n="heightLabel">Height</span>
+                <input id="targetHeight" type="number" value="100" min="1" max="2000" step="1" inputmode="decimal">
+              </label>
+              <label class="size-field" for="targetUnit">
+                <span data-i18n="unitLabel">Unit</span>
+                <select id="targetUnit">
+                  <option value="mm" selected>mm</option>
+                  <option value="cm">cm</option>
+                  <option value="in">in</option>
+                  <option value="px">px</option>
+                </select>
+              </label>
+            </div>
+
+            <label id="dpiField" class="dpi-field" for="targetDpi" hidden>
+              <span data-i18n="dpiLabel">Resolution for px</span>
+              <input id="targetDpi" type="number" value="96" min="36" max="1200" step="1" inputmode="numeric">
+              <span>dpi</span>
+            </label>
+
+            <label class="check-row">
+              <input id="keepAspect" type="checkbox" checked>
+              <span data-i18n="keepAspectLabel">Keep aspect ratio (fit inside)</span>
+            </label>
+
+            <p class="hint" data-i18n="fixedSizeHint">Output canvas uses these exact dimensions. Uncheck fit to stretch. DXF stays in drawing units.</p>
+          </div>
+
+          <div class="pdf-ref-row">
+            <button id="pdfRefBtn" class="pdf-ref-btn" type="button"
+                    {% if not pdfinfo_available %}disabled data-i18n-title="pdfinfoUnavailable" title="pdfinfo is not available on this server"{% endif %}>
+              <svg viewBox="0 0 18 18" aria-hidden="true" focusable="false">
+                <path d="M4.5 2.5h6l3.5 3.5v9.5a1 1 0 0 1-1 1h-8.5a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                <path d="M10.5 2.5V6H14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+              </svg>
+              <span data-i18n="pdfRefBtn">Import size from PDF</span>
+            </button>
+            <input id="pdfRefInput" type="file" accept="application/pdf" hidden>
+            <span id="pdfRefInfo" class="hint" data-i18n="pdfRefDefault">Uses first PDF page as size reference.</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Column: Preview & Export -->
+    <section class="panel preview-panel" aria-labelledby="preview-heading">
+      <h2 id="preview-heading" class="sr-only" data-i18n="previewHeading">Preview</h2>
+
+      <div class="preview-head">
+        <div class="tabs" role="group" data-i18n-aria="previewViewAria" aria-label="Preview mode">
+          <button id="tabVector" class="tab is-active" type="button" aria-pressed="true" data-i18n="tabVector">Vector</button>
+          <button id="tabOriginal" class="tab" type="button" aria-pressed="false" data-i18n="tabOriginal">Original</button>
+          <button id="tabSplit" class="tab" type="button" aria-pressed="false" data-i18n="tabSplit">Split</button>
+        </div>
+        <span id="status" class="status" aria-live="polite" data-i18n="statusReady">Ready</span>
+      </div>
+
+      <div class="preview-toolbar">
+        <div id="activeFile" class="active-file" data-i18n="noFileSelected">No image selected</div>
+        <div class="stage-controls">
+          <div class="zoom-group" role="group" data-i18n-aria="zoomControlsAria" aria-label="Zoom controls">
+            <button id="zoomOutBtn" class="tool-btn" type="button" data-i18n-title="zoomOut" title="Zoom out" data-i18n-aria="zoomOut" aria-label="Zoom out">−</button>
+            <button id="zoomFitBtn" class="tool-btn is-active" type="button" data-zoom="fit" data-i18n="zoomFit">Fit</button>
+            <button id="zoom100Btn" class="tool-btn" type="button" data-zoom="1">100%</button>
+            <button id="zoom200Btn" class="tool-btn" type="button" data-zoom="2">200%</button>
+            <button id="zoomInBtn" class="tool-btn" type="button" data-i18n-title="zoomIn" title="Zoom in" data-i18n-aria="zoomIn" aria-label="Zoom in">+</button>
+          </div>
+          <button id="checkerToggle" class="tool-btn is-active" type="button" aria-pressed="true"
+                  data-i18n-title="checkerToggleTitle" title="Toggle transparency checkerboard"
+                  data-i18n-aria="checkerToggleTitle" aria-label="Toggle transparency checkerboard">
+            <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+              <rect x="1.5" y="1.5" width="13" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/>
+              <rect x="2" y="2" width="4" height="4" fill="currentColor" opacity=".45"/>
+              <rect x="10" y="2" width="4" height="4" fill="currentColor" opacity=".45"/>
+              <rect x="6" y="6" width="4" height="4" fill="currentColor" opacity=".45"/>
+              <rect x="2" y="10" width="4" height="4" fill="currentColor" opacity=".45"/>
+              <rect x="10" y="10" width="4" height="4" fill="currentColor" opacity=".45"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="stage" class="stage has-checker" data-view="vector">
+        <div id="emptyState" class="empty-state">
+          <svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+            <path d="M14 50 C20 30, 26 16, 32 16 C38 16, 44 30, 50 50" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+            <line x1="16" y1="16" x2="48" y2="16" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 3" opacity=".55"/>
+            <circle cx="16" cy="16" r="2.6" fill="currentColor" opacity=".65"/>
+            <circle cx="48" cy="16" r="2.6" fill="currentColor" opacity=".65"/>
+            <rect x="28.5" y="12.5" width="7" height="7" rx="1.6" fill="currentColor"/>
+            <circle cx="14" cy="50" r="3.4" fill="currentColor"/>
+            <circle cx="50" cy="50" r="3.4" fill="currentColor"/>
+          </svg>
+          <p data-i18n="emptyStageHint">Drop an image or select one from the queue to preview the vector result.</p>
+        </div>
+
+        <div id="stageViewport" class="stage-viewport" hidden>
+          <div id="stageCanvas" class="stage-canvas">
+            <img id="originalImg" class="stage-img stage-img-original" data-i18n-alt="originalAlt" alt="Original raster image" draggable="false" hidden>
+            <img id="vectorImg" class="stage-img stage-img-vector" data-i18n-alt="vectorAlt" alt="Vectorized preview" draggable="false" hidden>
+          </div>
+        </div>
+
+        <!-- Interactive Split Compare Divider -->
+        <div id="splitOverlay" class="split-overlay" hidden>
+          <span class="split-tag split-tag-left" data-i18n="tabOriginal">Original</span>
+          <span class="split-tag split-tag-right" data-i18n="tabVector">Vector</span>
+          <div id="splitHandle" class="split-handle" role="slider" tabindex="0"
+               aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"
+               data-i18n-aria="splitSliderAria" aria-label="Before and after comparison slider">
+            <span class="split-knob" aria-hidden="true">
+              <svg viewBox="0 0 20 20" focusable="false">
+                <path d="M7.5 6 3.5 10l4 4M12.5 6l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+          </div>
+        </div>
+
+        <div id="spinner" class="spinner" hidden aria-hidden="true"></div>
+      </div>
+
+      <div id="meta" class="meta" hidden>
+        <span id="metaEngine" class="meta-badge"></span>
+        <span id="metaDims"></span>
+        <span id="metaPaths"></span>
+        <span id="metaSize"></span>
+        <span id="metaTarget" hidden></span>
+      </div>
+
+      <div class="download-row">
+        <label for="format" class="sr-only" data-i18n="formatLabel">Output format</label>
+        <div class="select-wrap">
+          <select id="format">
+            <option value="svg" data-i18n="fmtSvg">SVG · Web &amp; Design</option>
+            <option value="pdf" data-i18n="fmtPdf">PDF · Print</option>
+            <option value="eps" data-i18n="fmtEps">EPS · Print</option>
+            <option value="ps" data-i18n="fmtPs">PS · PostScript</option>
+            <option value="dxf" data-i18n="fmtDxf">DXF · CAD / Plotter</option>
+          </select>
+          <svg class="select-arrow" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+        <a id="downloadBtn" class="primary-btn is-disabled" aria-disabled="true">
+          <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+            <path d="M10 3v9m0 0 3.5-3.5M10 12 6.5 8.5M4 15.5h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span data-i18n="downloadBtn">Download</span>
+        </a>
+
+        <button id="zipBtn" class="secondary-btn is-disabled" type="button" aria-disabled="true" disabled data-i18n="zipBtnEmpty">As ZIP</button>
+      </div>
+
+      <p id="formatHint" class="format-hint" hidden data-i18n="colorSvgOnlyHint">Color mode exports SVG only. Switch to B&amp;W · Potrace for PDF, EPS, PS, or DXF.</p>
+
+      <p id="privacyNote" class="privacy-note"></p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-row">
+      <div class="footer-group">
+        <strong>VektorStudio</strong>
+        <span class="footer-sep" aria-hidden="true">·</span>
+        <span>AGPL-3.0</span>
+        {% if footer_links and footer_links.repo_url %}
+        <span class="footer-sep" aria-hidden="true">·</span>
+        <a href="{{ footer_links.repo_url }}" target="_blank" rel="noopener noreferrer">GitHub</a>
+        {% endif %}
+        {% if footer_links and footer_links.author_name %}
+        <span class="footer-sep" aria-hidden="true">·</span>
+        {% if footer_links.author_url %}
+        <a href="{{ footer_links.author_url }}" target="_blank" rel="noopener noreferrer">{{ footer_links.author_name }}</a>
+        {% else %}
+        <span>{{ footer_links.author_name }}</span>
+        {% endif %}
+        {% endif %}
+      </div>
+
+      <div class="footer-group">
+        <span data-i18n="footerEnginesPrefix">Powered by</span>
+        <a href="https://potrace.sourceforge.net/" target="_blank" rel="noopener noreferrer">Potrace</a> (GPL)
+        <span>&amp;</span>
+        <a href="https://github.com/visioncortex/vtracer" target="_blank" rel="noopener noreferrer">VTracer</a> (MIT)
+        {% if footer_links and footer_links.sponsor_url %}
+        <span class="footer-sep" aria-hidden="true">·</span>
+        <a class="footer-sponsor" href="{{ footer_links.sponsor_url }}" target="_blank" rel="noopener noreferrer" data-i18n="footerSponsor">Sponsor</a>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if footer_links and footer_links.contact_url %}
+    <p class="footer-commercial">
+      <span data-i18n="footerCommercialPrefix">Commercial license, higher limits, or custom workflow?</span>
+      <a href="{{ footer_links.contact_url }}" target="_blank" rel="noopener noreferrer" data-i18n="footerCommercialLink">Get in touch.</a>
+    </p>
+    {% endif %}
+  </footer>
+
+  <script id="vs-bootstrap" type="application/json">{{ client_config | tojson }}</script>
+  <script id="vs-presets" type="application/json">{{ presets | tojson }}</script>
+  <script id="vs-page-sizes" type="application/json">{{ page_sizes | tojson }}</script>
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</body>
+</html>
